@@ -32,13 +32,24 @@ Stop it with `Ctrl+C`. If port 8090 is already in use, the app is probably alrea
 
 ## Chat view
 
-- **Model picker**: lists the models the server offers.
-- **Streaming replies** with the model's reasoning ("thinking") in a collapsible block.
-- **Metrics per reply**: prefill tokens, seconds and tokens/s (with cached tokens), generation tokens (including thinking), seconds and tokens/s, time to first token, total time. Taken from oMLX's timing fields; estimated on other servers.
-- **Decoding panel** (right): shows the server's defaults for the selected model (from `~/.omlx/model_settings.json`, the global `sampling` settings and `/v1/models/status`). Only the values you type are sent: temperature, top_p, top_k, min_p, presence and repetition penalty, max tokens, reasoning effort. Also shows context window, MTP (DSpark) state and whether the model is loaded.
-- **Saved chats**: each chat is a JSON file in `chats/`, listed on the left (newest first; click to open, ✕ to delete).
-- **Copy** button per message (answer only).
-- **Browser session**: the open chat, model, decoding fields and unsent draft survive a reload. "Clear cache" forgets them; chats on disk stay.
+![Chat view](docs/images/chat.png)
+
+Fields, from the top:
+
+- **Header**
+  - **Chat | Decision**: switches between the two views.
+  - **Model**: the model to use; lists the models the server offers (here `Inkling-2-Mini`).
+  - **New chat**: starts an empty chat.
+  - **Clear cache**: forgets what the browser remembers (open chat, model, decoding fields, unsent draft). Chats on disk stay.
+- **Left panel**: saved chats, newest first. Click one to open it; hover and click ✕ to delete it. Each chat is a JSON file in `chats/`.
+- **Middle**: the conversation, and the **message box** with **Send** (Enter sends, Shift+Enter adds a line; Send turns into Stop while a reply streams).
+  - Replies stream in; the model's reasoning ("thinking") is in a collapsible block above the answer.
+  - Under each reply, a metrics line: prefill tokens, seconds and tokens/s (with cached tokens), generation tokens (including thinking), seconds and tokens/s, time to first token, total time. Taken from oMLX's timing fields; estimated on other servers.
+  - **Copy** on each message copies the answer only.
+- **Right panel, Decoding**: per-request decoding overrides; empty fields use the server default shown under each name. Below it:
+  - **Context window**: the model's prompt limit.
+  - **DSpark (MTP)**: whether speculative decoding is on for the model.
+  - **Loaded**: whether the model is in memory (it loads on the first request).
 
 ## Decision view
 
@@ -51,16 +62,36 @@ Click **Decision** in the header. Needs oMLX ≥ 0.8.1.
 
 oMLX answers both with any chat model: it lists the options under letters, prefills the answer, and reads the next-token probabilities of the letters. One loaded model serves chat and decisions at the same time; nothing is deployed twice.
 
-- **Input**: text, plus optional images (choose files). Images need a vision model, e.g. Inkling-2-Mini.
-- **Questions**: one row each: name, type, question text, and options one per line (choice: unordered; score: lowest first). The boxes show example hints for each type.
-- **Question types**:
-  - **yes/no**: probability that a statement is true. Each yes/no question is independent, so values do not add up to 1 across questions.
-  - **choice**: one option out of several; probabilities add up to 1.
-  - **score**: a level on an ordered scale; `score` is the probability-weighted level index (0 = first level).
-- **Results**: one card per question with probability bars, the sum, `confidence`, and the round-trip time. "Raw request / response" shows the exact JSON.
-- **How to call this API**: a copyable `curl` command built from the form, for text only or with images (read from files with `base64`; click a thumbnail to save an image under the name the command uses).
-- **Examples**: "Text example" (message sentiment, bug report, urgency) and "Image example" (a generated red circle).
-- The form is kept in the browser (not the images). Decisions are not saved to `chats/`.
+![Decision view](docs/images/decision.png)
+
+*The result cards show the last run; the form above was edited after it (sentiment changed to yes/no, bug_report removed). Results update on the next Decide.*
+
+Fields, from the top:
+
+- **Header**: as in the Chat view. **Model** is the model that answers; Decision has no New chat button.
+- **API**: System One (JEV format) `/v1/systemone`, or OpenAI Decisions `/v1/decisions`.
+- **Text example / Image example**: fill the form with a working sample: message sentiment, bug report and urgency; or a generated red circle with "red circle?", "cat?" and "which shape?".
+- **Input**: the text the questions are about. The box shows an example when empty.
+- **Images** (Choose Files): optional pictures, shown as thumbnails with a **Remove images** button. They need a vision model, e.g. Inkling-2-Mini.
+- **Questions**: one row per question:
+  - **name** (left): the key of the answer, e.g. `urgency`; unique per request.
+  - **type**: **yes / no**, **choice** or **score**.
+    - **yes / no**: probability that a statement is true. Each yes/no question is independent, so values do not add up to 1 across questions.
+    - **choice**: one option out of several; probabilities add up to 1.
+    - **score**: a level on an ordered scale; `score` is the probability-weighted level index (0 = first level).
+  - **question text** (wide box): the statement or question.
+  - **options** (below; choice and score only): one per line; for score, lowest level first. Empty boxes show an example for the selected type.
+  - **✕**: removes the question.
+- **+ Add question**: adds an empty row.
+- **Decide**: sends the form. The first request also loads the model (a few seconds).
+- **How to call this API**: a copyable `curl` command built from the form, for text only or with images (read from files with `base64`; click a thumbnail to save an image under the name the command uses). Shows what is missing when a question is incomplete.
+- **Result cards**: one per question, with the name, type and question text:
+  - **choice**: a bar per option, the **sum** (1.000), **confidence** and the chosen **answer**.
+  - **yes / no**: one bar, **P(yes)**.
+  - **score**: a bar per level, the **sum**, **confidence** and the **score**.
+- Below the cards: the round-trip time and input tokens; **Raw request / response** shows the exact JSON.
+
+The form is kept in the browser (not the images). Decisions are not saved to `chats/`.
 
 Measured with Inkling-2-Mini on a MacBook Pro M3 Max (36 GB): about 200–250 ms per request once the model is loaded; the first request also loads the model (a few seconds).
 
