@@ -57,10 +57,10 @@ Click **Decision** in the header. Needs oMLX ≥ 0.8.1.
 
 | API | Endpoint | Format | Question types |
 |---|---|---|---|
+| OpenAI Decisions (default) | `/v1/decisions` | OpenAI Decisions API | yes/no (`predicate`), choice, score |
 | System One | `/v1/systemone` | TypeSafe System One, the API of the JEV decision model | yes/no (`noul`), choice, score |
-| OpenAI Decisions | `/v1/decisions` | OpenAI Decisions API | yes/no (`predicate`), choice, score |
 
-oMLX answers both with any chat model: it lists the options under letters, prefills the answer, and reads the next-token probabilities of the letters. One loaded model serves chat and decisions at the same time; nothing is deployed twice.
+oMLX answers both with any chat model: it lists the options under letters, prefills the answer, and reads the next-token probabilities of the letters. For a chat model the two give identical answers; only the request and response format differ. One loaded model serves chat and decisions at the same time; nothing is deployed twice.
 
 ![Decision view](docs/images/decision.png)
 
@@ -69,7 +69,7 @@ oMLX answers both with any chat model: it lists the options under letters, prefi
 Fields, from the top:
 
 - **Header**: as in the Chat view. **Model** is the model that answers; Decision has no New chat button.
-- **API**: System One (JEV format) `/v1/systemone`, or OpenAI Decisions `/v1/decisions`.
+- **API**: OpenAI Decisions `/v1/decisions` (default), or System One (JEV format) `/v1/systemone`. The choice is remembered in the browser. (The screenshot was taken with System One selected.)
 - **Text example / Image example**: fill the form with a working sample: message sentiment, bug report and urgency; or a generated red circle with "red circle?", "cat?" and "which shape?".
 - **Input**: the text the questions are about. The box shows an example when empty.
 - **Images** (Choose Files): optional pictures, shown as thumbnails with a **Remove images** button. They need a vision model, e.g. Inkling-2-Mini.

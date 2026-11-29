@@ -109,8 +109,8 @@
     <div class="wrap">
       <div class="drow">
         <label>API <select id="d-api">
-          <option value="systemone">System One (JEV format) · /v1/systemone</option>
           <option value="decisions">OpenAI Decisions · /v1/decisions</option>
+          <option value="systemone">System One (JEV format) · /v1/systemone</option>
         </select></label>
         <button id="d-ex-text" type="button">Text example</button>
         <button id="d-ex-img" type="button">Image example</button>
@@ -746,7 +746,8 @@ function saveDecision() {
     instructions: row.querySelector(".instr").value,
     options: row.querySelector(".opts").value.split("\n").filter(Boolean)})); } catch (e) {}
   try {
-    localStorage.setItem(DEC_STATE, JSON.stringify({mode, api: $("d-api").value, input: $("d-input").value, questions: qs}));
+    // Saved as `apiChoice` (not the earlier `api`) so the new default, OpenAI Decisions, applies once.
+    localStorage.setItem(DEC_STATE, JSON.stringify({mode, apiChoice: $("d-api").value, input: $("d-input").value, questions: qs}));
   } catch (e) {}
   updateCall();
 }
@@ -755,7 +756,7 @@ function saveDecision() {
 function restoreDecision() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(DEC_STATE) || "{}"); } catch (e) {}
-  if (s.api) $("d-api").value = s.api;
+  if (s.apiChoice) $("d-api").value = s.apiChoice;
   if (s.questions && s.questions.length) {
     $("d-input").value = s.input || "";
     for (const q of s.questions) addQuestion(q);
