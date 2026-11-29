@@ -121,4 +121,4 @@ Measured with Inkling-2-Mini on a MacBook Pro M3 Max (36 GB): about 200–250 ms
 - oMLX limits per request: at most 200 questions (OpenAI allows 400), 255 choices, 10 score levels.
 - Differences from the reference APIs: System One `assets` (named images) is not supported (oMLX uses its own `images` field); in OpenAI Decisions, `true` and `"true"` count as the same choice, `instructions` is text only, and `usage` has only input/output tokens.
 - oMLX's prefix (KV) cache is always used by decision requests; the `X-oMLX-Cache-Store: off` header has no effect on them.
-- Text completions with probabilities (`/v1/completions` with `logprobs`) need the branch `feat/completions-logprobs` of [serkanmulayim/omlx](https://github.com/serkanmulayim/omlx) until it is merged upstream; the Decision view does not need it.
+- Decision requests never think: oMLX prefills the answer, so reasoning models answer without reasoning first (questions that need calculation can come out confidently wrong).
