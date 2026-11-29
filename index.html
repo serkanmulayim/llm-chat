@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Chat</title>
+<style>
+  :root { --bg:#fafafa; --fg:#1d1d1f; --muted:#6e6e73; --card:#fff; --line:#e3e3e8; --accent:#3a6df0; --user:#eef3ff; --set:#fff6e0; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141416; --fg:#ececf0; --muted:#9a9aa2; --card:#1d1d21; --line:#2e2e34; --accent:#7a9cff; --user:#1f2740; --set:#3a3220; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 -apple-system, system-ui, sans-serif;
+         display:flex; flex-direction:column; height:100vh; }
+  header { display:flex; gap:8px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header b { margin-right:auto; }
+  select, button, textarea, input { font:inherit; color:var(--fg); background:var(--card); border:1px solid var(--line); border-radius:8px; }
+  select, button { padding:5px 10px; }
+  button { cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  main { flex:1; display:flex; min-height:0; overflow:hidden; }
+  .chat { flex:1; display:flex; flex-direction:column; min-width:0; min-height:0; }
+  #log { flex:1; overflow-y:auto; padding:16px; min-height:0; }
+  .msg { position:relative; max-width:860px; margin:0 auto 14px; padding:10px 14px; border-radius:10px; background:var(--card);
+         border:1px solid var(--line); white-space:pre-wrap; word-wrap:break-word; }
+  .msg { padding-right:64px; }
+  .copy { position:absolute; top:6px; right:6px; font-size:12px; padding:2px 8px; opacity:.8; }
+  .copy:hover { opacity:1; border-color:var(--accent); }
+  .msg.user { background:var(--user); }
+  details { color:var(--muted); font-size:13px; margin-bottom:6px; white-space:pre-wrap; }
+  summary { cursor:pointer; }
+  .metrics { color:var(--muted); font-size:12.5px; margin-top:8px; border-top:1px dashed var(--line); padding-top:6px;
+             font-variant-numeric: tabular-nums; white-space:normal; }
+  .metrics b { color:var(--fg); font-weight:600; }
+  .error { color:#d33; }
+  form { display:flex; gap:8px; padding:12px 16px; border-top:1px solid var(--line); max-width:892px; width:100%; margin:0 auto; }
+  textarea { flex:1; padding:8px 10px; resize:none; height:64px; }
+  aside { width:270px; border-left:1px solid var(--line); padding:14px 16px; overflow-y:auto; font-size:13.5px; }
+  aside h3 { margin:0 0 4px; font-size:14px; }
+  aside .hint { color:var(--muted); font-size:12px; margin:0 0 12px; }
+  .row { display:grid; grid-template-columns: 1fr 92px; align-items:center; gap:6px; margin-bottom:8px; }
+  .row label { display:flex; flex-direction:column; }
+  .row small { color:var(--muted); font-size:11.5px; }
+  .row input, .row select { width:100%; padding:4px 6px; font-variant-numeric: tabular-nums; }
+  .row input.set, .row select.set { background:var(--set); }
+  .info { margin-top:14px; padding-top:10px; border-top:1px solid var(--line); color:var(--muted); font-size:12.5px; }
+  .info div { display:flex; justify-content:space-between; }
+  .info b { color:var(--fg); font-weight:600; }
+  nav { width:220px; border-right:1px solid var(--line); overflow-y:auto; padding:10px 8px; font-size:13.5px; }
+  nav .item { display:flex; align-items:center; gap:4px; padding:6px 8px; border-radius:8px; cursor:pointer; }
+  nav .item:hover { background:var(--card); }
+  nav .item.active { background:var(--user); }
+  nav .item span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  nav .item button { border:0; background:none; padding:0 4px; color:var(--muted); opacity:0; }
+  nav .item:hover button { opacity:1; }
+  nav .empty { color:var(--muted); padding:6px 8px; }
+  @media (max-width: 760px) { main { flex-direction:column-reverse; } aside, nav { width:auto; border:0; border-bottom:1px solid var(--line); max-height:30vh; } }
+  [hidden] { display:none !important; }
+  .mode { display:inline-flex; }
+  .mode button { border-radius:0; }
+  .mode button:first-child { border-radius:8px 0 0 8px; }
+  .mode button:last-child { border-radius:0 8px 8px 0; border-left:0; }
+  .mode button.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .dec { flex:1; overflow-y:auto; padding:16px; min-height:0; }
+  .dec .wrap { max-width:860px; margin:0 auto; }
+  .dec .drow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:8px 0; }
+  .dec .lbl { font-weight:600; margin:14px 0 4px; }
+  .dec .muted, .dec .note { color:var(--muted); font-size:12.5px; }
+  .dec textarea { width:100%; height:auto; padding:8px 10px; resize:vertical; }
+  .dec input[type=text] { padding:5px 8px; }
+  .dec .q { display:grid; grid-template-columns: 130px 110px 1fr 32px; gap:6px; align-items:start; margin-bottom:8px;
+            padding:8px; border:1px solid var(--line); border-radius:10px; background:var(--card); }
+  .dec .q textarea { grid-column: 3 / 4; min-height:34px; }
+  .dec .q .opts { grid-column: 1 / 4; }
+  .dec .q button { padding:4px 0; }
+  .dec #d-thumbs img { height:48px; border:1px solid var(--line); border-radius:6px; margin-right:4px; vertical-align:middle; }
+  .dec .card { margin:10px 0; padding:10px 14px; border:1px solid var(--line); border-radius:10px; background:var(--card); }
+  .dec .card h4 { margin:0 0 6px; font-size:14px; }
+  .dec .tag { color:var(--muted); font-weight:400; font-size:12px; margin-left:6px; }
+  .dec .bar { display:grid; grid-template-columns: minmax(80px, 200px) 1fr 64px; gap:8px; align-items:center; font-size:13px;
+              font-variant-numeric: tabular-nums; margin:2px 0; }
+  .dec .bar .track { height:10px; background:var(--line); border-radius:5px; overflow:hidden; }
+  .dec .bar .fill { height:100%; background:var(--accent); }
+  .dec .bar.best { font-weight:600; }
+  .dec pre { white-space:pre-wrap; word-break:break-all; font-size:12px; max-height:420px; overflow:auto; }
+  .dec details { white-space:normal; margin:10px 0; }
+  .dec #d-curl { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  .dec textarea::placeholder, .dec input::placeholder { color:var(--muted); opacity:.75; }
+</style>
+</head>
+<body>
+<header>
+  <b>LLM Chat</b>
+  <span class="mode"><button id="m-chat" type="button" class="active">Chat</button><button id="m-dec" type="button">Decision</button></span>
+  <label>Model <select id="model"></select></label>
+  <button id="new">New chat</button>
+  <button id="clear" title="Forget the open chat, model, decoding fields and draft kept in this browser. Chats on disk stay.">Clear cache</button>
+</header>
+<main>
+  <nav id="chats"></nav>
+  <div class="chat">
+    <div id="log"></div>
+    <form id="form">
+      <textarea id="input" placeholder="Message (Enter to send, Shift+Enter for a new line)"></textarea>
+      <button class="primary" id="send">Send</button>
+    </form>
+  </div>
+  <div class="dec" id="dec" hidden>
+    <div class="wrap">
+      <div class="drow">
+        <label>API <select id="d-api">
+          <option value="systemone">System One (JEV format) · /v1/systemone</option>
+          <option value="decisions">OpenAI Decisions · /v1/decisions</option>
+        </select></label>
+        <button id="d-ex-text" type="button">Text example</button>
+        <button id="d-ex-img" type="button">Image example</button>
+      </div>
+      <div class="lbl">Input</div>
+      <textarea id="d-input" rows="4" placeholder="The text the questions are about, e.g.&#10;Customer: 'I was charged twice for my subscription this month. Please fix it.'&#10;(With images: describe what to look at, e.g. 'Look at the photo.')"></textarea>
+      <div class="drow">
+        <label>Images <input id="d-files" type="file" accept="image/*" multiple></label>
+        <span id="d-thumbs"></span>
+        <button id="d-noimg" type="button" hidden>Remove images</button>
+        <span class="muted">Images need a vision model (e.g. Inkling-2-Mini).</span>
+      </div>
+      <div class="lbl">Questions</div>
+      <div id="d-questions"></div>
+      <button id="d-add" type="button">+ Add question</button>
+      <div class="drow">
+        <button class="primary" id="d-run" type="button">Decide</button>
+        <span id="d-status" class="muted"></span>
+      </div>
+      <details id="d-call" open>
+        <summary>How to call this API (curl, built from the form above)</summary>
+        <div class="drow"><button id="d-copy" type="button">Copy</button>
+          <span class="muted">Needs <code>OMLX_API_KEY</code> in your shell. With images, save them first (click a thumbnail) and run the command in that folder.</span></div>
+        <pre id="d-curl"></pre>
+      </details>
+      <div id="d-results"></div>
+      <details><summary>Raw request / response</summary><pre id="d-raw"></pre></details>
+    </div>
+  </div>
+  <aside>
+    <h3>Decoding</h3>
+    <p class="hint">Empty = server default (shown below each name). Typed values are sent with each request and highlighted.</p>
+    <div class="row"><label>Reasoning effort<small id="d-reasoning_effort"></small></label>
+      <select id="p-reasoning_effort">
+        <option value="">default</option><option>none</option><option>minimal</option><option>low</option>
+        <option>medium</option><option>high</option><option>xhigh</option><option>max</option>
+      </select></div>
+    <div id="fields"></div>
+    <button id="reset" type="button">Reset to defaults</button>
+    <div class="info">
+      <div><span>Context window</span><b id="i-ctx">–</b></div>
+      <div><span>DSpark (MTP)</span><b id="i-mtp">–</b></div>
+      <div><span>Loaded</span><b id="i-loaded">–</b></div>
+    </div>
+  </aside>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const DEFAULT_MODEL = "Inkling-2-Mini";
+// Decoding fields: [key, label, step, integer?]
+const PARAMS = [
+  ["temperature", "Temperature", "0.05", false], ["top_p", "Top-p", "0.01", false],
+  ["top_k", "Top-k (0 = off)", "1", true], ["min_p", "Min-p", "0.01", false],
+  ["presence_penalty", "Presence penalty", "0.1", false], ["repetition_penalty", "Repetition penalty", "0.05", false],
+  ["max_tokens", "Max output tokens", "256", true],
+];
+let history = [];          // [{role, content}] sent to the model (reasoning is not sent back)
+let controller = null;     // AbortController of the running request
+let saved = [];            // the chat as saved on disk: [{role, content, reasoning, metrics}]
+let chatId = null;         // id of the open chat (file chats/<id>.json on the server)
+let created = 0;           // creation time of the open chat (seconds)
+
+// Returns a new chat id (32 hex chars, as the server expects).
+const newId = () => crypto.randomUUID().replace(/-/g, "");
+
+// Browser session (localStorage): where the user left off. Chats themselves live on disk.
+const SESSION = "llm-chat-session";
+
+// Reads the browser session; {} when missing or storage is blocked.
+function readSession() {
+  try { return JSON.parse(localStorage.getItem(SESSION) || "{}"); } catch (e) { return {}; }
+}
+
+// Saves the open chat id, model, decoding fields and unsent draft to the browser.
+function saveSession() {
+  const params = {};
+  for (const el of document.querySelectorAll("aside input, aside select")) if (el.value !== "") params[el.id] = el.value;
+  try {
+    localStorage.setItem(SESSION, JSON.stringify(
+      {chatId, created, model: $("model").value, params, draft: $("input").value}));
+  } catch (e) {}
+}
+
+// Restores decoding fields and the draft from the browser session.
+function restoreSessionFields(s) {
+  for (const [id, v] of Object.entries(s.params || {})) {
+    const el = $(id);
+    if (el) { el.value = v; el.classList.add("set"); }
+  }
+  if (s.draft) $("input").value = s.draft;
+}
+
+// Saves a chat to disk on the server (default: the open chat), then refreshes the chat list.
+async function persist(id = chatId, msgs = saved, createdAt = created) {
+  if (!msgs.length) return;
+  const first = msgs.find((m) => m.role === "user");
+  const title = first ? first.content.slice(0, 60) : "New chat";
+  try {
+    await fetch("/api/chats/" + id, {method: "PUT", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({id, title, model: $("model").value, created: createdAt, messages: msgs})});
+  } catch (e) { console.error("save failed", e); }
+  listChats();
+}
+
+// One-time move of a chat the previous version kept in browser storage to disk.
+async function migrateBrowserChat() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem("llm-chat-v1") || "null"); } catch (e) { return; }
+  if (s && s.saved && s.saved.length) await persist(newId(), s.saved, Date.now() / 1000);
+  try { localStorage.removeItem("llm-chat-v1"); } catch (e) {}
+}
+
+// Renders the list of saved chats in the left panel.
+async function listChats() {
+  let chats = [];
+  try { chats = await (await fetch("/api/chats")).json(); } catch (e) {}
+  const nav = $("chats");
+  nav.innerHTML = chats.length ? "" : '<div class="empty">No saved chats yet</div>';
+  for (const c of chats) {
+    const item = document.createElement("div");
+    item.className = "item" + (c.id === chatId ? " active" : "");
+    item.title = new Date(c.updated * 1000).toLocaleString();
+    const name = document.createElement("span");
+    name.textContent = c.title || "(untitled)";
+    const del = document.createElement("button");
+    del.textContent = "✕"; del.title = "Delete chat";
+    del.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      if (!confirm("Delete this chat?")) return;
+      await fetch("/api/chats/" + c.id, {method: "DELETE"});
+      if (c.id === chatId) startChat();
+      listChats();
+    });
+    item.append(name, del);
+    item.addEventListener("click", () => openChat(c.id));
+    nav.appendChild(item);
+  }
+  return chats;
+}
+
+// Starts an empty chat (saved to disk on the first message); `id` reuses an unsaved chat's id.
+function startChat(id = null, createdAt = null) {
+  if (controller) controller.abort();
+  chatId = id || newId(); created = createdAt || Date.now() / 1000;
+  history = []; saved = []; $("log").innerHTML = "";
+  saveSession();
+  listChats();
+}
+
+// Opens a saved chat from disk; returns false if it does not exist.
+async function openChat(id) {
+  if (controller) controller.abort();
+  const r = await fetch("/api/chats/" + id);
+  if (!r.ok) return false;
+  const c = await r.json();
+  chatId = id; created = c.created || 0;
+  saved = c.messages || [];
+  history = saved.map((m) => ({role: m.role, content: m.content}));
+  $("log").innerHTML = "";
+  render();
+  saveSession();
+  listChats();
+  return true;
+}
+
+// Scrolls to the bottom only if the user is already near it (so reading older messages is not interrupted).
+function autoScroll(force = false) {
+  const log = $("log");
+  if (force || log.scrollHeight - log.scrollTop - log.clientHeight < 80) log.scrollTop = log.scrollHeight;
+}
+
+// Copies text to the clipboard and briefly confirms on the button.
+async function copyText(btn, text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {  // fallback for browsers without the async clipboard API
+    const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta);
+    ta.select(); document.execCommand("copy"); ta.remove();
+  }
+  btn.textContent = "Copied"; setTimeout(() => (btn.textContent = "Copy"), 1200);
+}
+
+// Formats a number with a fixed number of decimals, or "–" when missing.
+const fmt = (v, d = 1) => (v === null || v === undefined) ? "–" : Number(v).toLocaleString(undefined, {maximumFractionDigits: d, minimumFractionDigits: d});
+const int = (v) => (v === null || v === undefined) ? "–" : Number(v).toLocaleString();
+const show = (v) => (v === null || v === undefined) ? "unset" : String(v);
+
+// Builds the decoding inputs in the right panel.
+function buildFields() {
+  $("fields").innerHTML = PARAMS.map(([k, label, step]) =>
+    `<div class="row"><label>${label}<small id="d-${k}"></small></label>` +
+    `<input id="p-${k}" type="number" step="${step}" min="0"></div>`).join("");
+  for (const el of document.querySelectorAll("aside input, aside select"))
+    el.addEventListener("input", () => el.classList.toggle("set", el.value !== ""));
+}
+
+// Loads the server defaults for the selected model into the panel.
+async function loadConfig() {
+  const c = await (await fetch("/api/config?model=" + encodeURIComponent($("model").value))).json();
+  for (const [k] of PARAMS) { $("d-" + k).textContent = "default " + show(c[k]); $("p-" + k).placeholder = show(c[k]); }
+  $("d-reasoning_effort").textContent = "default " + (c.reasoning_effort || "model's own");
+  $("i-ctx").textContent = c.max_context_window ? int(c.max_context_window) + " tokens" : "–";
+  $("i-mtp").textContent = c.mtp_enabled === undefined || c.mtp_enabled === null ? "–" : (c.mtp_enabled ? "on" : "off");
+  $("i-loaded").textContent = c.loaded === undefined ? "–" : (c.loaded ? "yes" : "no (loads on first message)");
+  if (c.llm_url) llmUrl = c.llm_url;
+  updateCall();  // the curl example shows the model and server URL
+}
+
+// Returns the decoding overrides the user typed.
+function overrides() {
+  const p = {};
+  for (const [k, , , isInt] of PARAMS) {
+    const v = $("p-" + k).value;
+    if (v !== "") p[k] = isInt ? parseInt(v, 10) : parseFloat(v);
+  }
+  return p;
+}
+
+// Loads the model list and selects the session's model, else the default model.
+async function loadModels(preferred = null) {
+  try {
+    const ids = await (await fetch("/api/models")).json();
+    $("model").innerHTML = ids.map((id) => `<option>${id}</option>`).join("");
+    if (preferred && ids.includes(preferred)) $("model").value = preferred;
+    else if (ids.includes(DEFAULT_MODEL)) $("model").value = DEFAULT_MODEL;
+    await loadConfig();
+  } catch (e) { addMsg("assistant").body.textContent = "Cannot reach the LLM server: " + e; }
+}
+
+// Adds a message bubble; returns its parts.
+function addMsg(role, text = "") {
+  const div = document.createElement("div");
+  div.className = "msg " + role;
+  const details = document.createElement("details");
+  details.innerHTML = "<summary>Thinking…</summary>";
+  const thinking = document.createElement("div");
+  details.appendChild(thinking);
+  const body = document.createElement("div");
+  body.textContent = text;
+  // Copy button: copies the answer only (not the thinking or the metrics).
+  const copy = document.createElement("button");
+  copy.className = "copy"; copy.type = "button"; copy.textContent = "Copy";
+  copy.addEventListener("click", () => copyText(copy, body.textContent));
+  div.appendChild(copy);
+  if (role === "assistant") div.appendChild(details);
+  div.appendChild(body);
+  $("log").appendChild(div);
+  autoScroll(true);
+  return {div, details, thinking, body};
+}
+
+// Renders the speed metrics line under a reply.
+function showMetrics(div, m, sent) {
+  const el = document.createElement("div");
+  el.className = "metrics";
+  const cached = m.cached_tokens ? ` (${int(m.cached_tokens)} cached)` : "";
+  const reasoning = m.reasoning_tokens ? ` incl. ${int(m.reasoning_tokens)} thinking` : "";
+  const custom = Object.entries(sent).map(([k, v]) => `${k}=${v}`).join(", ");
+  el.innerHTML =
+    `Prefill: <b>${int(m.prompt_tokens)}</b> tokens${cached} in <b>${fmt(m.prefill_s, 2)} s</b> → <b>${fmt(m.prefill_tps)} tok/s</b>` +
+    ` · Generation: <b>${int(m.completion_tokens)}</b> tokens${reasoning} in <b>${fmt(m.generation_s, 2)} s</b> → <b>${fmt(m.generation_tps)} tok/s</b>` +
+    ` · TTFT ${fmt(m.ttft_s, 2)} s · total ${fmt(m.total_s, 2)} s` +
+    (custom ? ` · overrides: ${custom}` : "") +
+    (m.server_timings ? "" : " · (server sent no timings)");
+  div.appendChild(el);
+  return el.innerHTML;
+}
+
+// Renders the messages of the open chat.
+function render() {
+  for (const m of saved) {
+    const out = addMsg(m.role, m.content);
+    if (m.role !== "assistant") continue;
+    if (m.reasoning) {
+      out.thinking.textContent = m.reasoning;
+      out.details.querySelector("summary").textContent = `Thinking (${m.reasoning.length.toLocaleString()} chars)`;
+    } else out.details.remove();
+    if (m.metrics) { const el = document.createElement("div"); el.className = "metrics"; el.innerHTML = m.metrics; out.div.appendChild(el); }
+  }
+  autoScroll(true);
+}
+
+// Sends the user's message and streams the reply.
+async function send(text) {
+  // Keep references to this chat: the user may switch chats while the reply streams.
+  const myId = chatId, mySaved = saved, myHistory = history, myCreated = created;
+  myHistory.push({role: "user", content: text});
+  mySaved.push({role: "user", content: text});
+  persist(myId, mySaved, myCreated);
+  addMsg("user", text);
+  const out = addMsg("assistant");
+  let content = "", reasoning = "", metricsHtml = "";
+  const params = overrides();
+  const effort = $("p-reasoning_effort").value;
+  const sent = effort ? {...params, reasoning_effort: effort} : params;
+  controller = new AbortController();
+  $("send").textContent = "Stop";
+  try {
+    const r = await fetch("/api/chat", {
+      method: "POST", headers: {"Content-Type": "application/json"}, signal: controller.signal,
+      body: JSON.stringify({model: $("model").value, reasoning_effort: effort, params, messages: myHistory}),
+    });
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, {stream: true});
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const ev = JSON.parse(buf.slice(0, i));
+        buf = buf.slice(i + 1);
+        if (ev.type === "reasoning") { reasoning += ev.text; out.thinking.textContent = reasoning; }
+        else if (ev.type === "content") { content += ev.text; out.body.textContent = content; }
+        else if (ev.type === "metrics") metricsHtml = showMetrics(out.div, ev, sent);
+        else if (ev.type === "error") { out.body.className = "error"; out.body.textContent = ev.text; }
+        autoScroll();
+      }
+    }
+  } catch (e) {
+    if (e.name !== "AbortError") { out.body.className = "error"; out.body.textContent = String(e); }
+  }
+  out.details.querySelector("summary").textContent = reasoning ? `Thinking (${reasoning.length.toLocaleString()} chars)` : "No thinking";
+  if (!reasoning) out.details.remove();
+  myHistory.push({role: "assistant", content});
+  mySaved.push({role: "assistant", content, reasoning, metrics: metricsHtml});
+  persist(myId, mySaved, myCreated);
+  controller = null;
+  $("send").textContent = "Send";
+  loadConfig();  // refresh "Loaded"
+}
+
+$("form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (controller) { controller.abort(); return; }
+  const text = $("input").value.trim();
+  if (!text) return;
+  $("input").value = "";
+  saveSession();
+  send(text);
+});
+$("input").addEventListener("input", saveSession);
+$("clear").addEventListener("click", () => {
+  if (!confirm("Clear the browser cache of this app? (Open chat, model, decoding fields, draft. Chats on disk stay.)")) return;
+  try { localStorage.removeItem(SESSION); } catch (e) {}
+  for (const el of document.querySelectorAll("aside input, aside select")) { el.value = ""; el.classList.remove("set"); }
+  $("input").value = "";
+  if ([...$("model").options].some((o) => o.value === DEFAULT_MODEL)) $("model").value = DEFAULT_MODEL;
+  loadConfig();
+  startChat();
+});
+$("input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("form").requestSubmit(); }
+});
+$("new").addEventListener("click", startChat);
+$("model").addEventListener("change", () => { loadConfig(); saveSession(); });
+$("reset").addEventListener("click", () => {
+  for (const el of document.querySelectorAll("aside input, aside select")) { el.value = ""; el.classList.remove("set"); }
+  saveSession();
+});
+// ---------------------------------------------------------------------------
+// Decision view: oMLX /v1/systemone (System One, the JEV API) and /v1/decisions (OpenAI Decisions).
+// ---------------------------------------------------------------------------
+const DEC_STATE = "llm-chat-decision";  // browser key of the decision form (images are not kept)
+let decImages = [];                      // attached images as data URLs
+let decNames = [];                       // file names of the attached images (used in the curl example)
+let mode = "chat";                       // "chat" or "decision"
+let llmUrl = "http://localhost:1234/v1"; // LLM server base URL (from /api/config), for the curl example
+// Example hints shown inside the question boxes, per question type.
+const HINTS = {
+  yesno: {instr: "A statement that is true or false, e.g. The message reports a bug.", opts: ""},
+  choice: {instr: "e.g. Which team should handle this message?", opts: "One option per line, e.g.\nbilling\ntechnical support\nsales"},
+  score: {instr: "e.g. How urgent is a reply?", opts: "Levels, lowest first, one per line, e.g.\nnot urgent\nsomewhat urgent\nvery urgent"},
+};
+
+// Escapes text for use inside HTML.
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+
+// Switches between the chat view and the decision view.
+function setMode(m) {
+  mode = m;
+  const dec = m === "decision";
+  $("dec").hidden = !dec;
+  for (const el of [document.querySelector(".chat"), $("chats"), document.querySelector("aside"), $("new")]) el.hidden = dec;
+  $("m-chat").classList.toggle("active", !dec);
+  $("m-dec").classList.toggle("active", dec);
+  saveDecision();
+}
+
+// Adds one question row to the form; `q` = {name, type, instructions, options: [..]}.
+function addQuestion(q = {}) {
+  const row = document.createElement("div");
+  row.className = "q";
+  row.innerHTML =
+    `<input type="text" class="name" placeholder="name, e.g. bug_report">` +
+    `<select class="type"><option value="yesno">yes / no</option><option value="choice">choice</option>` +
+    `<option value="score">score</option></select>` +
+    `<textarea class="instr" rows="1" placeholder="Question / statement"></textarea>` +
+    `<button type="button" class="del" title="Remove question">✕</button>` +
+    `<textarea class="opts" rows="2" placeholder="Options, one per line (choice: unordered; score: lowest first)"></textarea>`;
+  row.querySelector(".name").value = q.name || `q${$("d-questions").children.length + 1}`;
+  row.querySelector(".type").value = q.type || "yesno";
+  row.querySelector(".instr").value = q.instructions || "";
+  const opts = row.querySelector(".opts");
+  opts.value = (q.options || []).join("\n");
+  // Grows the options box to show every line.
+  const fitOpts = () => { opts.rows = Math.max(2, opts.value.split("\n").length); };
+  opts.addEventListener("input", fitOpts);
+  fitOpts();
+  // Shows the options box only for choice/score and sets the example hints of the selected type.
+  const syncOpts = () => {
+    const type = row.querySelector(".type").value;
+    opts.hidden = type === "yesno";
+    row.querySelector(".instr").placeholder = HINTS[type].instr;
+    opts.placeholder = HINTS[type].opts;
+    if (!opts.value) opts.rows = Math.max(2, HINTS[type].opts.split("\n").length);
+  };
+  row.querySelector(".type").addEventListener("change", syncOpts);
+  row.querySelector(".del").addEventListener("click", () => { row.remove(); saveDecision(); });
+  row.addEventListener("input", saveDecision);
+  syncOpts();
+  $("d-questions").appendChild(row);
+}
+
+// Reads the question rows; throws an Error with a readable message when one is incomplete.
+function readQuestions() {
+  const qs = [...$("d-questions").children].map((row) => ({
+    name: row.querySelector(".name").value.trim(),
+    type: row.querySelector(".type").value,
+    instructions: row.querySelector(".instr").value.trim(),
+    options: row.querySelector(".opts").value.split("\n").map((s) => s.trim()).filter(Boolean),
+  }));
+  if (!qs.length) throw new Error("Add at least one question.");
+  const names = new Set();
+  for (const q of qs) {
+    if (!q.name || !q.instructions) throw new Error("Every question needs a name and a question text.");
+    if (names.has(q.name)) throw new Error(`Question names must be unique ("${q.name}").`);
+    names.add(q.name);
+    if (q.type !== "yesno" && q.options.length < 2) throw new Error(`"${q.name}" needs at least 2 options.`);
+  }
+  return qs;
+}
+
+// Builds the request body for the selected decision API.
+function buildDecisionPayload(api, model, input, images, qs) {
+  if (api === "systemone") {
+    const questions = {};
+    for (const q of qs) {
+      if (q.type === "yesno") questions[q.name] = {type: "noul", instructions: q.instructions};
+      else if (q.type === "choice")
+        questions[q.name] = {type: "choice", instructions: q.instructions,
+                             criteria: Object.fromEntries(q.options.map((o) => [o, null]))};
+      else questions[q.name] = {type: "score", instructions: q.instructions, criteria: q.options};
+    }
+    const body = {model, state: input || "(see the image)", questions};
+    if (images.length) body.images = images;
+    return body;
+  }
+  const questions = qs.map((q) => q.type === "yesno"
+    ? {type: "predicate", name: q.name, instructions: q.instructions}
+    : q.type === "choice"
+      ? {type: "choice", name: q.name, instructions: q.instructions, choices: q.options}
+      : {type: "score", name: q.name, instructions: q.instructions, levels: q.options});
+  const content = [{type: "input_text", text: input || "(see the image)"},
+                   ...images.map((url) => ({type: "input_image", image_url: url}))];
+  return {model, input: images.length ? [{role: "user", content}] : (input || ""), questions};
+}
+
+// Converts one answer of either API to {kind, refused, p, best, probs: [[label, p]], score, confidence}.
+function normalizeAnswer(api, q, a) {
+  if (!a || a.type === "refusal") return {kind: q.type, refused: true};
+  if (q.type === "yesno") return {kind: "yesno", p: api === "systemone" ? a.noul : a.probability};
+  let probs;
+  if (api === "systemone") {
+    probs = Object.entries(a.probabilities || {}).map(([k, p]) =>
+      [q.type === "score" ? ((a.legend || {})[k] ?? q.options[Number(k)] ?? k) : k, p]);
+  } else {
+    probs = (a.probabilities || []).map((x) => [q.type === "score" ? x.label : String(x.value), x.probability]);
+  }
+  const best = q.type === "choice" ? String(a.choice) : null;
+  return {kind: q.type, probs, best, score: a.score, confidence: a.confidence};
+}
+
+// Returns one probability bar as HTML.
+function bar(label, p, best = false) {
+  const pct = Math.max(0, Math.min(1, Number(p) || 0)) * 100;
+  return `<div class="bar${best ? " best" : ""}"><span>${esc(label)}</span>` +
+         `<div class="track"><div class="fill" style="width:${pct.toFixed(1)}%"></div></div>` +
+         `<span>${fmt(p, 4)}</span></div>`;
+}
+
+// Renders the answers of a decision response as cards with probability bars.
+function renderDecision(api, qs, res) {
+  const r = res.response || {};
+  const box = $("d-results");
+  if (res.status !== 200) {
+    const msg = r.error?.message || r.error || r.detail || JSON.stringify(r);
+    box.innerHTML = `<div class="card error">HTTP ${esc(res.status)}: ${esc(typeof msg === "string" ? msg : JSON.stringify(msg))}</div>`;
+    return;
+  }
+  const list = Array.isArray(r.answers) ? r.answers : null;
+  let html = "";
+  qs.forEach((q, i) => {
+    const raw = list ? (list.find((a) => a.name === q.name) || list[i]) : (r.answers || {})[q.name];
+    const a = normalizeAnswer(api, q, raw);
+    const tag = {yesno: "yes / no", choice: "choice", score: "score"}[q.type];
+    html += `<div class="card"><h4>${esc(q.name)}<span class="tag">${tag} · ${esc(q.instructions)}</span></h4>`;
+    if (a.refused) html += `<div class="muted">Refused: the model did not answer with one of the options.</div>`;
+    else if (a.kind === "yesno") html += bar("P(yes)", a.p, true);
+    else {
+      const top = a.probs.reduce((m, x) => (x[1] > m[1] ? x : m), a.probs[0]);
+      for (const [label, p] of a.probs) html += bar(label, p, a.best !== null ? label === a.best : label === top[0]);
+      const sum = a.probs.reduce((s, x) => s + Number(x[1]), 0);
+      html += `<div class="note">sum ${fmt(sum, 3)} · confidence ${fmt(a.confidence, 3)}` +
+              (a.kind === "score" ? ` · score ${fmt(a.score, 3)} (0 = first level)` : ` · answer <b>${esc(a.best ?? top[0])}</b>`) + `</div>`;
+    }
+    html += `</div>`;
+  });
+  const u = r.usage || {};
+  html += `<div class="note">Yes / no questions are independent, so their values do not add up to 1 across questions. ` +
+          `Choice and score probabilities add up to 1 within one question.</div>` +
+          `<div class="note">Round trip <b>${fmt(res.elapsed_s * 1000, 0)} ms</b> · input tokens ${int(u.input_tokens)}` +
+          ` · model ${esc(r.model || "")}</div>`;
+  box.innerHTML = html;
+}
+
+// Sends the decision form to the selected API and shows the answers.
+async function runDecision() {
+  let qs;
+  try { qs = readQuestions(); } catch (e) { $("d-status").textContent = e.message; return; }
+  const api = $("d-api").value;
+  const payload = buildDecisionPayload(api, $("model").value, $("d-input").value.trim(), decImages, qs);
+  $("d-run").disabled = true;
+  $("d-status").textContent = "Deciding… (the first call loads the model)";
+  $("d-results").innerHTML = "";
+  try {
+    const res = await (await fetch("/api/decide", {method: "POST", headers: {"Content-Type": "application/json"},
+                                                   body: JSON.stringify({api, payload})})).json();
+    renderDecision(api, qs, res);
+    // Long image data URLs are shortened in the raw view.
+    const shortReq = JSON.stringify(payload, (k, v) => (typeof v === "string" && v.startsWith("data:image/") ? v.slice(0, 40) + "…" : v), 1);
+    $("d-raw").textContent = "POST /v1/" + api + "\n" + shortReq + "\n\nHTTP " + res.status + "\n" + JSON.stringify(res.response, null, 1);
+    $("d-status").textContent = "";
+  } catch (e) { $("d-status").textContent = "Error: " + e; }
+  $("d-run").disabled = false;
+  loadConfig();  // refresh "Loaded"
+}
+
+// Shows thumbnails of the attached images; each one is a download link (for the curl example).
+function showThumbs() {
+  $("d-thumbs").innerHTML = decImages.map((u, i) =>
+    `<a href="${u}" download="${esc(decNames[i])}" title="Download ${esc(decNames[i])}"><img src="${u}" alt=""></a>`).join("");
+  $("d-noimg").hidden = !decImages.length;
+  updateCall();
+}
+
+// Reads the chosen image files into data URLs.
+async function addFiles(files) {
+  for (const f of files) {
+    decImages.push(await new Promise((ok, fail) => {
+      const rd = new FileReader(); rd.onload = () => ok(rd.result); rd.onerror = fail; rd.readAsDataURL(f);
+    }));
+    decNames.push(f.name);
+  }
+  showThumbs();
+}
+
+// Quotes a value for a POSIX shell (single quotes).
+const shq = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
+
+// Returns a curl command that sends the current form to the selected decision API.
+function curlCommand() {
+  let qs;
+  try { qs = readQuestions(); } catch (e) { return "# " + e.message; }
+  const api = $("d-api").value;
+  const marks = decImages.map((_, i) => `__IMG${i}__`);
+  const payload = buildDecisionPayload(api, $("model").value, $("d-input").value.trim(), marks, qs);
+  const json = JSON.stringify(payload, null, 2);
+  const head = `curl -s ${llmUrl}/${api} \\\n  -H "Authorization: Bearer $OMLX_API_KEY" \\\n  -H "Content-Type: application/json" \\\n`;
+  if (!decImages.length) return head + `  -d ${shq(json)}`;
+  // With images: each file is base64-encoded by the shell, and the JSON goes through a heredoc that expands $IMGn.
+  const vars = decImages.map((u, i) =>
+    `IMG${i}="data:${u.slice(5, u.indexOf(";"))};base64,$(base64 < ${shq(decNames[i])} | tr -d '\\n')"`).join("\n");
+  let body = json.replace(/[\\$`]/g, (c) => "\\" + c);
+  marks.forEach((m, i) => { body = body.replace(`"${m}"`, `"$IMG${i}"`); });
+  return `${vars}\n${head}  -d @- <<EOF\n${body}\nEOF`;
+}
+
+// Refreshes the curl example under the form.
+function updateCall() {
+  $("d-curl").textContent = curlCommand();
+}
+
+// Draws a red circle on white and returns it as a PNG data URL (for the image example).
+function redCircle() {
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = "#dc1414"; g.beginPath(); g.arc(128, 128, 70, 0, 2 * Math.PI); g.fill();
+  return c.toDataURL("image/png");
+}
+
+// Fills the form with a text or an image example.
+function loadExample(kind) {
+  $("d-questions").innerHTML = "";
+  if (kind === "text") {
+    decImages = [];
+    decNames = [];
+    $("d-input").value = "Customer: 'The app is OK I guess, but it crashed twice this week.'";
+    addQuestion({name: "sentiment", type: "choice", instructions: "Overall sentiment of the message.",
+                 options: ["positive", "neutral", "negative", "mixed"]});
+    addQuestion({name: "bug_report", type: "yesno", instructions: "Does the message report a bug?"});
+    addQuestion({name: "urgency", type: "score", instructions: "How urgent is a reply?",
+                 options: ["not urgent", "somewhat urgent", "very urgent"]});
+  } else {
+    decImages = [redCircle()];
+    decNames = ["red_circle.png"];
+    $("d-input").value = "Look at the image.";
+    addQuestion({name: "red_circle", type: "yesno", instructions: "The image contains a red circle."});
+    addQuestion({name: "cat", type: "yesno", instructions: "The image contains a cat."});
+    addQuestion({name: "shape", type: "choice", instructions: "Which shape is shown?",
+                 options: ["circle", "square", "triangle", "none"]});
+  }
+  showThumbs();
+  saveDecision();
+}
+
+// Saves the view, API, input and questions to the browser (not the images).
+function saveDecision() {
+  let qs = [];
+  try { qs = [...$("d-questions").children].map((row) => ({
+    name: row.querySelector(".name").value, type: row.querySelector(".type").value,
+    instructions: row.querySelector(".instr").value,
+    options: row.querySelector(".opts").value.split("\n").filter(Boolean)})); } catch (e) {}
+  try {
+    localStorage.setItem(DEC_STATE, JSON.stringify({mode, api: $("d-api").value, input: $("d-input").value, questions: qs}));
+  } catch (e) {}
+  updateCall();
+}
+
+// Restores the decision form from the browser; starts with the text example the first time.
+function restoreDecision() {
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem(DEC_STATE) || "{}"); } catch (e) {}
+  if (s.api) $("d-api").value = s.api;
+  if (s.questions && s.questions.length) {
+    $("d-input").value = s.input || "";
+    for (const q of s.questions) addQuestion(q);
+  } else loadExample("text");
+  setMode(s.mode === "decision" ? "decision" : "chat");
+}
+
+$("m-chat").addEventListener("click", () => setMode("chat"));
+$("m-dec").addEventListener("click", () => setMode("decision"));
+$("d-add").addEventListener("click", () => { addQuestion(); saveDecision(); });
+$("d-run").addEventListener("click", runDecision);
+$("d-ex-text").addEventListener("click", () => loadExample("text"));
+$("d-ex-img").addEventListener("click", () => loadExample("image"));
+$("d-files").addEventListener("change", (e) => { addFiles([...e.target.files]); e.target.value = ""; });
+$("d-noimg").addEventListener("click", () => { decImages = []; decNames = []; showThumbs(); });
+$("d-copy").addEventListener("click", () => copyText($("d-copy"), $("d-curl").textContent));
+$("d-api").addEventListener("change", saveDecision);
+$("d-input").addEventListener("input", saveDecision);
+
+// Startup: continue where the browser session left off; without a session, open the newest chat.
+(async () => {
+  restoreDecision();
+  buildFields();
+  for (const el of document.querySelectorAll("aside input, aside select")) el.addEventListener("input", saveSession);
+  await migrateBrowserChat();
+  const s = readSession();
+  restoreSessionFields(s);
+  const chats = await listChats();
+  if (s.chatId) {
+    // Saved on disk → reopen it; not saved yet (no message sent) → keep the same empty chat.
+    if (!(await openChat(s.chatId))) startChat(s.chatId, s.created);
+  } else if (chats.length) await openChat(chats[0].id);
+  else startChat();
+  await loadModels(s.model);
+  saveSession();
+})();
+</script>
+</body>
+</html>
